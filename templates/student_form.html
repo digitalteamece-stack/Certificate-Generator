@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Download Certificate</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Certificate Portal</h1>
+        <p class="subtitle">Enter your details to download your participation certificate.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('download_certificate') }}" method="POST">
+            <div class="form-group">
+                <label for="reg_no">Register Number</label>
+                <input type="text" id="reg_no" name="reg_no" placeholder="e.g., 910012345" required>
+            </div>
+
+            <button type="submit">Verify & Download Certificate</button>
+        </form>
+
+        <a href="{{ url_for('admin_dashboard') }}" class="admin-link">Admin Login</a>
+    </div>
+</body>
+
+</html>

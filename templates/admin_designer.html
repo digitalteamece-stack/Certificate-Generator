@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Certificate Designer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .designer-wrapper {
+            margin-top: 2rem;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 2rem;
+        }
+
+        #designer-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #e2e8f0;
+            line-height: 0;
+            user-select: none;
+        }
+
+        #template-image {
+            width: 100%;
+            height: auto;
+            display: block;
+            pointer-events: none;
+        }
+
+        #text-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 300px;
+            padding: 5px;
+            border: 2px dashed var(--primary-color);
+            background: rgba(255, 255, 255, 0.4);
+            cursor: move;
+            font-family: Helvetica, sans-serif;
+            font-size: 30px;
+            color: #000;
+            line-height: 1.2;
+            white-space: normal;
+            word-wrap: break-word;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            justify-content: center;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+            padding: 1rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .tool-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding-right: 1rem;
+            border-right: 1px solid #cbd5e1;
+        }
+
+        .tool-group:last-child {
+            border-right: none;
+        }
+
+        .btn-tool {
+            padding: 0.5rem 0.8rem;
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-tool.active {
+            background: var(--primary-color);
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container" style="max-width: 1000px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h1>Admin Dashboard</h1>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline" style="font-size: 0.8rem;">Logout</a>
+        </div>
+
+        <!-- Global Status -->
+        <div id="status-bar" style="margin-bottom: 1rem; display: none;" class="alert"></div>
+
+        <!-- Two Column Upload -->
+        <div class="grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+            <div class="card glass">
+                <h3>1. Template Image</h3>
+                <p class="subtitle">Upload high-res background (PNG/JPG)</p>
+                <input type="file" id="template-upload" accept="image/*" style="margin-bottom: 1rem;">
+                <button type="button" onclick="uploadTemplate()" class="btn btn-primary full-width">Upload
+                    Template</button>
+            </div>
+            <div class="card glass">
+                <h3>2. Participant Data</h3>
+                <p class="subtitle">Excel file (Name, Register Number)</p>
+                <input type="file" id="data-upload" accept=".xlsx" style="margin-bottom: 1rem;">
+                <button type="button" onclick="uploadData()" class="btn btn-primary full-width">Upload
+                    Participants</button>
+            </div>
+        </div>
+
+        <div class="designer-wrapper">
+            <h2 style="text-align: center; margin-bottom: 1.5rem;">Certificate Designer</h2>
+            <div class="toolbar">
+                <div class="tool-group">
+                    <label>Size</label>
+                    <input type="number" id="font-size" value="30" min="10" max="200" style="width: 60px;">
+                    <input type="color" id="text-color" value="#000000">
+                </div>
+                <div class="tool-group">
+                    <button type="button" class="btn-tool" id="btn-bold">B</button>
+                    <button type="button" class="btn-tool" id="btn-italic">I</button>
+                    <button type="button" class="btn-tool" id="btn-upper">TT</button>
+                </div>
+                <div class="tool-group">
+                    <button type="button" class="btn-tool" id="align-left">L</button>
+                    <button type="button" class="btn-tool" id="align-center">C</button>
+                    <button type="button" class="btn-tool" id="align-right">R</button>
+                </div>
+                <div class="tool-group">
+                    <label>Box Width</label>
+                    <input type="range" id="box-width" min="10" max="100" value="30">
+                </div>
+                <button type="button" id="save-btn" class="btn btn-success" onclick="saveLayout()">Save Layout</button>
+            </div>
+
+            <div id="designer-container">
+                <img id="template-image" src="{{ url_for('serve_template') }}"
+                    onerror="this.src='https://via.placeholder.com/800x600?text=Upload+Template+to+Start'">
+                <div id="text-box">Student Name Example</div>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 3rem;">
+            <a href="{{ url_for('student_index') }}" class="admin-link">← Go to Student Portal</a>
+        </div>
+    </div>
+
+    <script>
+        const layout = {{ layout| tojson | safe }};
+        const textBox = document.getElementById('text-box');
+        const container = document.getElementById('designer-container');
+
+        // --- DRAG LOGIC ---
+        let isDragging = false;
+        let startX, startY;
+
+        textBox.onmousedown = (e) => {
+            isDragging = true;
+            startX = e.clientX - textBox.offsetLeft;
+            startY = e.clientY - textBox.offsetTop;
+            e.preventDefault();
+        };
+
+        window.onmousemove = (e) => {
+            if (!isDragging) return;
+            let x = e.clientX - startX;
+            let y = e.clientY - startY;
+
+            // Constrain
+            x = Math.max(0, Math.min(x, container.offsetWidth - textBox.offsetWidth));
+            y = Math.max(0, Math.min(y, container.offsetHeight - textBox.offsetHeight));
+
+            textBox.style.left = x + 'px';
+            textBox.style.top = y + 'px';
+        };
+
+        window.onmouseup = () => isDragging = false;
+
+        // --- UI SYNC ---
+        const config = {
+            fontSize: 30, color: '#000000', fontWeight: 'normal', fontStyle: 'normal', textTransform: 'none', textAlign: 'center', widthPct: 0.3
+        };
+
+        function updateTextBox() {
+            textBox.style.fontSize = config.fontSize + 'px';
+            textBox.style.color = config.color;
+            textBox.style.fontWeight = config.fontWeight;
+            textBox.style.fontStyle = config.fontStyle;
+            textBox.style.textTransform = config.textTransform;
+            textBox.style.textAlign = config.textAlign;
+            textBox.style.width = config.widthPct * 100 + '%';
+        }
+
+        // --- TOOLBAR EVENTS ---
+        document.getElementById('font-size').oninput = (e) => { config.fontSize = e.target.value; updateTextBox(); };
+        document.getElementById('text-color').oninput = (e) => { config.color = e.target.value; updateTextBox(); };
+        document.getElementById('btn-bold').onclick = (e) => {
+            config.fontWeight = config.fontWeight === 'bold' ? 'normal' : 'bold';
+            e.target.classList.toggle('active'); updateTextBox();
+        };
+        document.getElementById('btn-italic').onclick = (e) => {
+            config.fontStyle = config.fontStyle === 'italic' ? 'normal' : 'italic';
+            e.target.classList.toggle('active'); updateTextBox();
+        };
+        document.getElementById('btn-upper').onclick = (e) => {
+            config.textTransform = config.textTransform === 'uppercase' ? 'none' : 'uppercase';
+            e.target.classList.toggle('active'); updateTextBox();
+        };
+        document.getElementById('box-width').oninput = (e) => { config.widthPct = e.target.value / 100; updateTextBox(); };
+
+        ['left', 'center', 'right'].forEach(a => {
+            document.getElementById('align-' + a).onclick = (e) => {
+                config.textAlign = a;
+                document.querySelectorAll('[id^="align-"]').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                updateTextBox();
+            };
+        });
+
+        // --- API CALLS ---
+        function showStatus(msg, type = 'success') {
+            const bar = document.getElementById('status-bar');
+            bar.innerText = msg;
+            bar.className = 'alert alert-' + type;
+            bar.style.display = 'block';
+            setTimeout(() => bar.style.display = 'none', 3000);
+        }
+
+        async function uploadTemplate() {
+            const file = document.getElementById('template-upload').files[0];
+            if (!file) return alert('Select file');
+            const formData = new FormData();
+            formData.append('template', file);
+            const res = await fetch('/api/upload-template', { method: 'POST', body: formData });
+            if (res.ok) { showStatus('Template uploaded!'); location.reload(); }
+            else showStatus('Upload failed', 'danger');
+        }
+
+        async function uploadData() {
+            const file = document.getElementById('data-upload').files[0];
+            if (!file) return alert('Select file');
+            const formData = new FormData();
+            formData.append('participants', file);
+            const res = await fetch('/api/upload-data', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (res.ok) showStatus(data.message);
+            else showStatus(data.error, 'danger');
+        }
+
+        async function saveLayout() {
+            const final = {
+                xPercent: textBox.offsetLeft / container.offsetWidth,
+                yPercent: textBox.offsetTop / container.offsetHeight,
+                widthPercent: config.widthPct,
+                fontSize: config.fontSize,
+                color: config.color,
+                fontWeight: config.fontWeight,
+                fontStyle: config.fontStyle,
+                textTransform: config.textTransform,
+                textAlign: config.textAlign,
+                containerHeight: container.offsetHeight
+            };
+            const res = await fetch('/api/save-layout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(final)
+            });
+            if (res.ok) showStatus('Layout saved successfully!');
+            else showStatus('Failed to save layout', 'danger');
+        }
+
+        // Load Initial
+        if (layout.xPercent !== undefined) {
+            config.fontSize = layout.fontSize;
+            config.color = layout.color;
+            config.fontWeight = layout.fontWeight;
+            config.fontStyle = layout.fontStyle;
+            config.textTransform = layout.textTransform;
+            config.textAlign = layout.textAlign;
+            config.widthPct = layout.widthPercent;
+
+            textBox.style.left = (layout.xPercent * 100) + '%';
+            textBox.style.top = (layout.yPercent * 100) + '%';
+
+            document.getElementById('font-size').value = config.fontSize;
+            document.getElementById('text-color').value = config.color;
+            document.getElementById('box-width').value = config.widthPct * 100;
+            if (config.fontWeight === 'bold') document.getElementById('btn-bold').classList.add('active');
+            if (config.fontStyle === 'italic') document.getElementById('btn-italic').classList.add('active');
+            if (config.textTransform === 'uppercase') document.getElementById('btn-upper').classList.add('active');
+            document.getElementById('align-' + config.textAlign).classList.add('active');
+            updateTextBox();
+        }
+    </script>
+</body>
+
+</html>
